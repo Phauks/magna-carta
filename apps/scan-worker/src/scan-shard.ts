@@ -20,7 +20,8 @@ function shardName(index: number): string {
   return `scan-${index}`;
 }
 
-// The shard every request that is not a file scan uses, and the one the warm-poke cron keeps resident.
+// The shard every request that is not a file scan uses, and the one the app worker wakes when a member
+// opens Upload (scan-wake.ts).
 // The score histogram is engine-global metadata baked into the image (identical on every instance) and
 // a file-type identify is a head-bytes sniff — neither needs the scan fan-out, and both are far better
 // served by the instance most likely to already be running than by waking a cold one.
@@ -42,7 +43,7 @@ function fnv1aHash32(value: string): number {
 // the same instance). No key — a caller with nothing stable to hash, such as an ad-hoc diagnostic
 // upload — picks a shard at random rather than defaulting to a fixed one, so a caller that omits the
 // key can never collapse the whole fleet back onto a single instance.
-// A keyless scan goes to the PRIMARY shard — the one instance the warm-poke keeps resident — and
+// A keyless scan goes to the PRIMARY shard — the one instance woken ahead of an upload — and
 // not to a random one. This used to pick at random, which under light load sent four scans in five
 // to a shard that had scaled to zero: each paid the container's cold start (tens of seconds, and a
 // 500 from the engine until clamd's signature database was loaded), the ingest queue retried, and

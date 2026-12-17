@@ -17,6 +17,7 @@ import { registerPlayableCopyRoutes } from "./playable-copy.ts";
 import { registerRecoveryRoutes } from "./recovery.ts";
 import { registerScanDiagnoseRoute } from "./scan-diagnose.ts";
 import { registerScanMatterRoute } from "./scan-matter.ts";
+import { registerUploadPrepareRoute } from "./upload-prepare.ts";
 import { registerUploadReadinessRoute } from "./upload-readiness.ts";
 import { registerUploadsRoutes } from "./uploads.ts";
 
@@ -40,6 +41,8 @@ export function mountFiles(app: AppRouter, chokepoint: Chokepoint, _deps: Domain
   registerOcrRoutes(domain, chokepoint);
   registerAiDetectionRoutes(domain, chokepoint);
   registerMetadataRoutes(domain, chokepoint);
+  // Ahead of the uploads routes: a literal path stays ahead of the {id} patterns beside it.
+  registerUploadPrepareRoute(domain, chokepoint);
   registerUploadsRoutes(domain, chokepoint);
   // Slice 1·1: the File Manager's folder/file metadata surface, signed single-file download, and the
   // streaming ZIP64 bulk download — each composed through the same chokepoint.

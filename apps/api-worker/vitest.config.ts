@@ -26,6 +26,10 @@ export default {
         { status: 200, headers: { "content-type": "application/json" } }
       );
     }
+    // POST /wake: the real worker starts the engine in the background and answers 202 at once.
+    if (url.pathname === "/wake") {
+      return new Response(null, { status: 202 });
+    }
     if (url.pathname === "/identify") {
       return new Response(
         JSON.stringify({ label: "jpeg", score: 0.99, group: "image",
