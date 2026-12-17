@@ -15,6 +15,12 @@ behind it.
 
 Categories: **Added · Changed · Deprecated · Removed · Fixed · Security.**
 
+## 2026-12-17
+
+### Added
+
+- You can now put one of your own Outlook or Google events on a matter. Press it on the Calendar, choose the matter and the type, and press Add to Matter. Your own event is kept and stays in step with the one on the matter.
+
 ## 2026-11-20
 
 ### Added
