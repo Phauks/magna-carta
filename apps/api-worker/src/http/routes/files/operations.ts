@@ -57,5 +57,6 @@ export const OPERATIONS: readonly string[] = [
   "uploads.get",
   "uploads.initiate",
   "uploads.matches",
+  "uploads.prepare",
   "uploads.signPart",
 ];

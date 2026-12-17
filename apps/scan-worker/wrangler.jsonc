@@ -33,16 +33,15 @@
   //               so the container image (and therefore ClamAV signatures) is rebuilt daily. A no-op
   //               when SCAN_BUILD_DEPLOY_HOOK_URL is unset (the secret is not required at deploy time).
   //
-  //   */20 * * * * — the warm-poke: hits the primary shard's /ready inside the container's 30-minute
-  //               sleepAfter, so one standard-1 instance stays resident with clamd's signature DB
-  //               loaded. ON since 2026-09-11, the day the first firm uploaded: without it every
-  //               scan after a quiet half hour paid a 30-60 s cold start, the engine answered 500
-  //               until the DB was loaded, and the member watched "Checking the file" for minutes.
-  //               It costs the instance's memory continuously (the figure is kept in
-  //               docs/operating-costs.md); with no firms onboarded it was off for that reason.
-  //               The interactive ingest lane sends keyless scans to this shard (scan-shard.ts).
+  //   There is no warm-poke cron. From 2026-09-11 to 2026-12-17 a */20 poke kept one standard-1
+  //   instance resident around the clock, which billed its 4 GiB of memory every second of every
+  //   day (about $26 a month, 96.7% of the account's container memory) to avoid one cold start.
+  //   The engine now wakes on demand instead: the app worker calls POST /wake when a member opens
+  //   the Upload dialog, so clamd is usually loaded by the
+  //   time the bytes arrive, and the instance sleeps after the container's sleepAfter of quiet.
+  //   The poke handler stays wired in src/index.ts; adding "*/20 * * * *" back here re-arms it.
   "triggers": {
-    "crons": ["0 7 * * *", "*/20 * * * *"],
+    "crons": ["0 7 * * *"],
   },
   "observability": { "enabled": true, "head_sampling_rate": 1 },
 }

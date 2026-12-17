@@ -121,6 +121,7 @@
     type UploadBatchPlan,
   } from "./upload-queue.svelte.ts";
   import UploadMatterPicker from "./upload-matter-picker.svelte";
+  import { prepareForUpload } from "./upload-prepare.ts";
 
   let {
     open = $bindable(false),
@@ -150,6 +151,12 @@
   } = $props();
 
   const fieldPrefix = $props.id();
+
+  // The scan engine sleeps while nobody uploads. Wake it as the panel opens, so it has started by the
+  // time the first file arrives rather than after.
+  $effect(() => {
+    if (open) prepareForUpload();
+  });
 
   /*
    * The height the panel holds, whatever is put in it: a share of the viewport, capped at the

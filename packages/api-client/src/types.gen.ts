@@ -22126,6 +22126,39 @@ export type MetadataScrubResponses = {
 
 export type MetadataScrubResponse = MetadataScrubResponses[keyof MetadataScrubResponses];
 
+export type UploadsPrepareData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/uploads/prepare';
+};
+
+export type UploadsPrepareErrors = {
+    /**
+     * No valid session
+     */
+    401: Problem;
+    /**
+     * The session member lacks files:upload
+     */
+    403: Problem;
+    /**
+     * Rate limit exceeded
+     */
+    429: Problem;
+};
+
+export type UploadsPrepareError = UploadsPrepareErrors[keyof UploadsPrepareErrors];
+
+export type UploadsPrepareResponses = {
+    /**
+     * The engine has been asked to start
+     */
+    204: void;
+};
+
+export type UploadsPrepareResponse = UploadsPrepareResponses[keyof UploadsPrepareResponses];
+
 export type UploadsInitiateData = {
     body: InitiateUploadRequest;
     headers: {

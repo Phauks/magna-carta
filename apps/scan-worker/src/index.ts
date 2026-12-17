@@ -5,6 +5,7 @@ import { forwardIdentify } from "./forward-identify.ts";
 import { forwardScan } from "./forward-scan.ts";
 import { forwardHistogram } from "./forward-histogram.ts";
 import { pokeContainer } from "./scan-warm.ts";
+import { SCAN_WAKE_PATH, wakeContainer } from "./scan-wake.ts";
 import { SCAN_PRIMARY_SHARD_NAME, scanShardNameForRequest } from "./scan-shard.ts";
 import { triggerSignatureRefresh } from "./sig-refresh.ts";
 
@@ -30,12 +31,11 @@ export { ScanContainer } from "./scan-container.ts";
 // image (and therefore ClamAV signatures) is refreshed daily.
 const SIG_REFRESH_CRON = "0 7 * * *";
 
-// The scan-container warm-poke cron (*/20 * * * *) hits /ready inside the container's 30-minute
-// sleepAfter to keep the primary shard — and clamd's resident signature DB — alive between scans. One
-// shard only: warming all of them would bill every instance's memory continuously for a fleet that
-// scales to zero on its own, so the other shards cold-start under real load and stay warm while it
-// lasts. The trigger is currently OFF in wrangler.jsonc (no scan traffic pre-onboarding — see the cron
-// comment there); this handler stays wired so re-arming it at first-firm onboarding is a one-line add.
+// The scan-container warm-poke cron (*/20 * * * *) hits /ready inside the container's sleepAfter to
+// keep the primary shard, and clamd's resident signature DB, alive between scans. The trigger is OFF
+// in wrangler.jsonc: holding one standard-1 instance resident bills its 4 GiB around the clock, and
+// the on-demand wake (scan-wake.ts) hides most of the cold start for a fraction of that. The handler
+// stays wired so re-arming it is a one-line add to wrangler.jsonc's crons.
 const SCAN_WARM_CRON = "*/20 * * * *";
 
 export default {
@@ -46,12 +46,21 @@ export default {
   // Which container instance serves the request is decided by scan-shard.ts: a scan spreads over the
   // shards so concurrent scans run in parallel instead of queueing behind one instance, while the two
   // instance-agnostic reads stay on the warm primary shard.
-  async fetch(request: Request, env: Bindings): Promise<Response> {
+  async fetch(
+    request: Request,
+    env: Bindings,
+    executionContext: ExecutionContext,
+  ): Promise<Response> {
     // The build-identity read the app worker's aggregate version endpoint probes over this binding.
     if (isVersionRequest(request)) return versionResponse();
     const url = new URL(request.url);
     if (request.method === "POST" && url.pathname === "/scan") {
       return forwardScan(request, getContainer(env.SCAN_CONTAINER, scanShardNameForRequest(url)));
+    }
+    if (request.method === "POST" && url.pathname === SCAN_WAKE_PATH) {
+      return wakeContainer(getContainer(env.SCAN_CONTAINER, SCAN_PRIMARY_SHARD_NAME), (promise) =>
+        executionContext.waitUntil(promise),
+      );
     }
     if (request.method === "GET" && url.pathname === "/rules/score-histogram") {
       return forwardHistogram(getContainer(env.SCAN_CONTAINER, SCAN_PRIMARY_SHARD_NAME));

@@ -77355,6 +77355,63 @@
         }
       }
     },
+    "/api/v1/uploads/prepare": {
+      "post": {
+        "description": "Gets the server ready for an upload the member is about to make: starts the malware scan engine, which sleeps while nobody is uploading, so a file is checked without waiting for it to start. Answers at once; nothing is stored.",
+        "operationId": "uploads.prepare",
+        "tags": [
+          "uploads"
+        ],
+        "x-mc-operationId": "uploads.prepare",
+        "x-mc-surface": "app",
+        "x-mc-authenticated": true,
+        "x-mc-permission": "files:upload",
+        "x-mc-resource": "matter",
+        "x-mc-audited": false,
+        "x-mc-idempotency": "optional",
+        "x-mc-rateLimit": "default",
+        "x-mc-firmlessSession": "reject",
+        "x-mc-tags": [
+          "uploads"
+        ],
+        "x-mc-deprecated": false,
+        "responses": {
+          "204": {
+            "description": "The engine has been asked to start"
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session member lacks files:upload",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/uploads": {
       "post": {
         "description": "Begins a direct-to-R2 upload: mints the pending file/version/upload-session rows and returns either a single-shot presigned PUT (at or below the firm's mode threshold) or a multipart session (above it). The bytes never transit the Worker.",

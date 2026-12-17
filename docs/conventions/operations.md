@@ -310,7 +310,7 @@ The scan worker was the first subsystem to be built, connected to Workers Builds
 
    Paste the **Workers Builds Deploy Hook URL** for `magna-carta-scan` at the prompt (generated in the dashboard under the Worker's **Settings → Builds → Deploy Hooks → Create**). This URL is what the scan worker's daily `0 7 * * *` cron POSTs to trigger a nightly image rebuild and signature refresh. Keep the URL out of shell history and chat transcripts — treat it like a secret (it triggers a deploy).
 
-3. **Push to the scan project's own production branch** to trigger the first Workers Builds build (§12 — the app Worker and the SPA build from `main`; this project's branch is read from its build configuration, not assumed). The build runs `freshclam` (baking the current signature DB) and `build-yara-rules` (fetching + compiling the latest YARA Forge package), then deploys `magna-carta-scan`. The `*/20` warm-poke cron then keeps one instance — and clamd's resident DB — alive.
+3. **Push to the scan project's own production branch** to trigger the first Workers Builds build (§12 — the app Worker and the SPA build from `main`; this project's branch is read from its build configuration, not assumed). The build runs `freshclam` (baking the current signature DB) and `build-yara-rules` (fetching + compiling the latest YARA Forge package), then deploys `magna-carta-scan`. No instance runs until the first wake: the app Worker starts the primary shard when a member opens the Upload dialog (`POST /api/v1/uploads/prepare`), and an instance sleeps after ten idle minutes.
 
 4. **Deploy the app Worker** (`apps/api-worker`) so the `SCAN_SERVICE` binding resolves to the now-live scan service. `resolveScanPort` then selects the remote engine path on the next ingest.
 
@@ -342,7 +342,7 @@ The scan worker was the first subsystem to be built, connected to Workers Builds
 
 ### Cost
 
-~$35–50/mo at MVP scale for one warm `standard-1` instance (the warm-poke keeps it from cold-starting the ~1–2 GiB DB); scales with concurrent scan volume up to `max_instances`. Self-hosted — privileged client bytes never leave our compute.
+Billed only while an instance runs: a `standard-1` instance (4 GiB) from the first wake of an upload session until ten idle minutes after its last scan, scaling with concurrent scan volume up to `max_instances`. The warm-poke that held one instance resident around the clock was turned off on 2026-12-17: it cost about $26 a month in memory alone (345,600 GiB-seconds a day, 96.7% of the account's container memory) to save one cold start. The on-demand wake hides most of that start instead. Self-hosted — privileged client bytes never leave our compute.
 
 ---
 
@@ -826,7 +826,7 @@ The **in-repo shape** of a container Worker and its Container class — `default
 - **No public surface.** `workers_dev: false` and `preview_urls: false`, reached only by a service binding from `magna-carta`. `magna-carta-edit` is the one deliberate exception (see ④ above).
 - **Deploy order is a real constraint.** Cloudflare rejects a deploy whose service binding names a Worker that does not exist, so every named target must exist before the app Worker deploys — §14 for the standing placeholders, §16 for the ordering rule the seal Worker introduced. If the app Worker must ship first, stand up a 503 placeholder under the final name; the real Worker overwrites it and adds its Durable Object migration cleanly.
 - **Its own Durable Object migration lineage.** The Container class is introduced by a `new_sqlite_classes` migration tag on that Worker, and the tag chain is append-only.
-- **Its own crons, for at most two distinct jobs.** A `*/20` warm-poke keeps one instance and its resident state hot; a daily rebuild trigger refreshes an image that bakes perishable data (scan's `0 7 * * *` POSTs its own Workers Builds deploy hook — §11). Both are optional, and **a warm-poke stays off until traffic justifies it**: `magna-carta-scan` and `magna-carta-search` both have theirs commented out today, because pinning a `standard-1` resident bills its 4 GiB continuously for no benefit while no firm is onboarded. Re-enabling is one line, and the handler stays wired so it is never a code change.
+- **Its own crons, for at most two distinct jobs.** A `*/20` warm-poke keeps one instance and its resident state hot; a daily rebuild trigger refreshes an image that bakes perishable data (scan's `0 7 * * *` POSTs its own Workers Builds deploy hook — §11). Both are optional, and **a warm-poke stays off until traffic justifies it**: `magna-carta-scan` and `magna-carta-search` both have theirs off today, because pinning a `standard-1` resident bills its 4 GiB continuously (about $26 a month at the 2026-12 rate). Scan instead wakes its engine on demand when a member opens Upload, which is the pattern to copy before re-arming a poke. Re-enabling is one line, and the handler stays wired so it is never a code change.
 - **Its own Workers Builds project, scoped by inclusion** (§12) — path filters narrow enough that an interface change does not rebuild a container image.
 - **Its own cost line.** A warm instance is a standing monthly charge, recorded in [`../operating-costs.md`](../operating-costs.md), not discovered on an invoice.
 
